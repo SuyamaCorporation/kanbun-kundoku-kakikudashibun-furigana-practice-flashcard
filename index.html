@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>漢文 訓読 フラッシュカード</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @keyframes flipCard {
+    0%{transform:rotateY(0deg)} 50%{transform:rotateY(90deg)} 100%{transform:rotateY(0deg)}
+  }
+  .card-flip { animation: flipCard 0.4s ease-in-out; }
+  .card-container { perspective: 1000px; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .fade-in { animation: fadeIn 0.3s ease-out; }
+  .kanbun-text { font-size: 1.8rem; font-family: 'Noto Serif JP', serif; line-height: 2.2; letter-spacing: 0.1em; }
+  .kaeri-mark { font-size: 0.7rem; color: #dc2626; vertical-align: sub; }
+  .okurigana { font-size: 0.9rem; color: #2563eb; }
+  ruby rt { font-size: 0.6rem; color: #7c3aed; }
+  .kundoku-text { font-size: 1.3rem; font-family: 'Noto Serif JP', serif; line-height: 2; }
+</style>
+</head>
+<body class="bg-gradient-to-br from-stone-50 to-amber-100 min-h-screen" role="main">
+<div class="max-w-2xl mx-auto p-4">
+  <header class="text-center mb-6">
+    <h1 class="text-3xl font-bold text-stone-900">漢文 訓読 フラッシュカード</h1>
+    <p class="text-stone-700 mt-1">返り点・書き下し文の変換を練習（高校古典 20題）</p>
+  </header>
+
+  <!-- 凡例 -->
+  <div class="bg-white rounded-2xl shadow p-4 mb-5 text-sm">
+    <h2 class="font-semibold text-gray-700 mb-2">返り点の種類</h2>
+    <div class="grid grid-cols-3 gap-3">
+      <div class="text-center p-2 bg-red-50 rounded-xl">
+        <span class="font-bold text-red-700">レ点</span>
+        <p class="text-xs text-gray-500 mt-1">1文字だけ戻る</p>
+      </div>
+      <div class="text-center p-2 bg-blue-50 rounded-xl">
+        <span class="font-bold text-blue-700">一・二点</span>
+        <p class="text-xs text-gray-500 mt-1">2文字以上跳び越える</p>
+      </div>
+      <div class="text-center p-2 bg-green-50 rounded-xl">
+        <span class="font-bold text-green-700">上・中・下点</span>
+        <p class="text-xs text-gray-500 mt-1">一・二点をまたいで戻る</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 進捗 -->
+  <div class="bg-white rounded-2xl shadow-lg p-4 mb-5">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-sm font-semibold text-gray-700">学習進捗</span>
+      <span class="text-sm text-gray-500" id="progress-label">0 / 20</span>
+    </div>
+    <div class="bg-gray-200 rounded-full h-3 mb-2">
+      <div class="bg-amber-500 h-3 rounded-full transition-all duration-500" id="progress-bar" style="width:0%"></div>
+    </div>
+    <div class="grid grid-cols-3 gap-2">
+      <div class="text-center p-2 bg-green-50 rounded-xl">
+        <div class="text-lg font-bold text-green-600" id="stat-correct">0</div>
+        <div class="text-xs text-gray-400">正解</div>
+      </div>
+      <div class="text-center p-2 bg-red-50 rounded-xl">
+        <div class="text-lg font-bold text-red-600" id="stat-incorrect">0</div>
+        <div class="text-xs text-gray-400">要復習</div>
+      </div>
+      <div class="text-center p-2 bg-blue-50 rounded-xl">
+        <div class="text-lg font-bold text-blue-600" id="stat-pct">-</div>
+        <div class="text-xs text-gray-400">正答率</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- フラッシュカード -->
+  <div class="card-container mb-5" id="card-area">
+    <div class="bg-white rounded-2xl shadow-xl p-6 cursor-pointer" id="flashcard"
+      onclick="flipCard()" role="button" tabindex="0"
+      aria-label="カードをクリックして書き下し文を見る" onkeydown="if(event.key==='Enter'||event.key===' ')flipCard()">
+
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs bg-amber-100 text-amber-700 px-2 py-1 rounded-full font-medium" id="card-difficulty">基礎</span>
+        <span class="text-xs text-gray-400" id="card-num">1 / 20</span>
+      </div>
+
+      <div class="flex flex-col items-center justify-center min-h-40">
+        <!-- 表面: 漢文 + 返り点 -->
+        <div id="card-front">
+          <div class="text-center mb-3">
+            <p class="text-xs text-gray-400 mb-2">漢文（返り点付き）</p>
+            <div class="kanbun-text text-gray-900" id="kanbun-display"></div>
+          </div>
+          <p class="text-sm text-gray-400 text-center mt-3">クリックして書き下し文を確認</p>
+        </div>
+
+        <!-- 裏面: 書き下し文 -->
+        <div id="card-back" style="display:none;" class="fade-in text-center w-full">
+          <p class="text-xs text-gray-400 mb-2">書き下し文</p>
+          <div class="kundoku-text text-gray-900 bg-amber-50 rounded-xl p-4 mb-3" id="kundoku-display"></div>
+          <div class="text-sm text-indigo-700 bg-indigo-50 rounded-xl p-3" id="meaning-display"></div>
+          <div class="text-xs text-gray-500 bg-gray-50 rounded-xl p-3 mt-2" id="note-display"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 評価ボタン -->
+  <div id="rating-panel" style="display:none;" class="mb-4">
+    <p class="text-center text-sm text-gray-600 mb-3">書き下し文を正しく変換できましたか？</p>
+    <div class="grid grid-cols-3 gap-3">
+      <button onclick="rate(1)" class="py-3 bg-red-100 text-red-700 rounded-xl font-semibold hover:bg-red-200 transition-all focus:outline-none focus:ring-2 focus:ring-red-400" aria-label="間違えた">
+        😖 間違えた<br><span class="text-xs font-normal">もう一度出す</span>
+      </button>
+      <button onclick="rate(2)" class="py-3 bg-yellow-100 text-yellow-700 rounded-xl font-semibold hover:bg-yellow-200 transition-all focus:outline-none focus:ring-2 focus:ring-yellow-400" aria-label="なんとか正解">
+        🤔 なんとか<br><span class="text-xs font-normal">正解</span>
+      </button>
+      <button onclick="rate(3)" class="py-3 bg-green-100 text-green-700 rounded-xl font-semibold hover:bg-green-200 transition-all focus:outline-none focus:ring-2 focus:ring-green-400" aria-label="完璧に正解">
+        😄 完璧！<br><span class="text-xs font-normal">次へ</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 完了画面 -->
+  <div id="complete-panel" style="display:none;" class="bg-white rounded-2xl shadow-lg p-6 text-center">
+    <div class="text-5xl mb-3">📜</div>
+    <h2 class="text-xl font-bold text-gray-800 mb-2">全20題完了！</h2>
+    <p class="text-gray-600 mb-2" id="final-score-msg"></p>
+    <p class="text-sm text-gray-500 mb-4">学習データはlocalStorageに保存されます。</p>
+    <button onclick="restartSession()" class="px-6 py-3 bg-amber-600 text-white rounded-xl font-semibold hover:bg-amber-700 transition-all focus:outline-none focus:ring-2 focus:ring-amber-500">
+      もう一度練習
+    </button>
+  </div>
+</div>
+
+<script>
+function escapeHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+
+const cards = [
+  { kanbun:"学レ而時二習レ之一", kundoku:"学びて時に之を習ふ", meaning:"学んで、ときどきそれを復習する", note:"論語 学而篇冒頭。レ点は直前の一文字に戻る。二・一点で「之を」に戻る。", difficulty:"基礎" },
+  { kanbun:"温レ故而知レ新", kundoku:"故きを温めて新しきを知る", meaning:"古いことを見直して新しい知識を得る", note:"論語。温故知新の原文。レ点2つを連続で処理する。", difficulty:"基礎" },
+  { kanbun:"知レ之者不レ如二好レ之者一", kundoku:"之を知る者は之を好む者に如かず", meaning:"知っている人は好きな人には及ばない", note:"論語 雍也篇。二・一点と如＋下点の組合せ。", difficulty:"中級" },
+  { kanbun:"人不レ知而不レ慍", kundoku:"人知らずして慍みず", meaning:"人が分かってくれなくても怒らない", note:"論語。レ点が2か所あることに注意。", difficulty:"基礎" },
+  { kanbun:"吾日三省レ吾身", kundoku:"吾れ日に三たび吾が身を省みる", meaning:"私は毎日三度自分の身を反省する", note:"論語 曾子の言葉。日＝毎日、三省＝三つのことを省みる。", difficulty:"基礎" },
+  { kanbun:"知レ己知レ彼百戦不レ殆", kundoku:"己を知り彼を知れば百戦殆からず", meaning:"自分と敵を知れば百回戦っても危うくない", note:"孫子 謀攻篇。知己知彼の原文。レ点3つに注意。", difficulty:"中級" },
+  { kanbun:"青出二於藍一而青レ於藍", kundoku:"青は藍より出でて藍よりも青し", meaning:"弟子が師を超えることがある（青出於藍）", note:"荀子。青出於藍の原典。二・一点に注意。", difficulty:"中級" },
+  { kanbun:"不二患レ人之不レ己知一", kundoku:"人の己を知らざるを患へず", meaning:"他人が自分を理解してくれないことを心配しない", note:"論語 学而篇。上・下点と一・二点のネスト構造。", difficulty:"上級" },
+  { kanbun:"君子不レ器", kundoku:"君子は器ならず", meaning:"君子は一つのことしかできない道具のようなものではない", note:"論語 為政篇。シンプルなレ点。", difficulty:"基礎" },
+  { kanbun:"己所レ不レ欲勿レ施二於人一", kundoku:"己の欲せざる所は人に施すこと勿れ", meaning:"自分がされたくないことは他人にするな（黄金律）", note:"論語 衛霊公篇。レ点2つ＋二・一点の組合せ。", difficulty:"上級" },
+  { kanbun:"学レ而不レ思則罔", kundoku:"学びて思はざれば則ち罔し", meaning:"学んでも考えなければ何も得られない", note:"論語。則罔・則殆の対句の前半。", difficulty:"基礎" },
+  { kanbun:"思レ而不レ学則殆", kundoku:"思ひて学ばざれば則ち殆し", meaning:"考えても学ばなければ危険だ", note:"論語。学而不思と対になる文。", difficulty:"基礎" },
+  { kanbun:"為レ政以レ徳", kundoku:"政を為すに徳を以てす", meaning:"徳をもって政治を行う", note:"論語 為政篇冒頭。二つのレ点の処理順に注意。", difficulty:"基礎" },
+  { kanbun:"民可レ使由レ之不可レ使知レ之", kundoku:"民は之に由らしむべし、之を知らしむべからず", meaning:"民衆を従わせることはできるが、理由を教える必要はない（論争ある解釈）", note:"論語 泰伯篇。読点の位置により解釈が変わる有名な文。", difficulty:"上級" },
+  { kanbun:"知レ之為二知レ之一不レ知為二不レ知一是知也", kundoku:"之を知るを之を知ると為し、知らざるを知らずと為す、是れ知るなり", meaning:"知っていることを知っているとし、知らないことを知らないとする。これが本当の知識だ", note:"論語 為政篇。是知也の読みに注意。", difficulty:"上級" },
+  { kanbun:"先天下之憂而憂", kundoku:"天下の憂へに先だちて憂ふ", meaning:"天下の人が心配する前に心配する", note:"范仲淹「岳陽楼記」の有名な句の前半。", difficulty:"中級" },
+  { kanbun:"後天下之楽而楽", kundoku:"天下の楽しみに後れて楽しむ", meaning:"天下の人が楽しんだ後に楽しむ", note:"先憂後楽の後半部分。日本語の「後楽」の語源。", difficulty:"中級" },
+  { kanbun:"水善利レ万物而不レ争", kundoku:"水は万物を利して争はず", meaning:"水はすべてのものに恵みを与え、争わない", note:"老子第八章。万物＝あらゆるもの。レ点2つ。", difficulty:"基礎" },
+  { kanbun:"知レ人者智自知者明", kundoku:"人を知る者は智なり、自ら知る者は明なり", meaning:"他者を知る人は賢く、自己を知る人は本当に聡明だ", note:"老子第三十三章。自知者＝自分を知る者。", difficulty:"中級" },
+  { kanbun:"千里之行始二於足下一", kundoku:"千里の行も足下より始まる", meaning:"千里の旅も一歩から始まる", note:"老子第六十四章。二・一点で「足下より」の読みに戻る。", difficulty:"中級" },
+];
+
+let sessionOrder = [];
+let sessionIdx = 0;
+let isFlipped = false;
+let scores = { correct: 0, incorrect: 0 };
+let progress = JSON.parse(localStorage.getItem('kanbun-sm2') || '{}');
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+}
+
+function getCardKey(card) { return card.kundoku.slice(0,10); }
+
+function getSM2(key) {
+  return progress[key] || { interval:0, repetition:0, ef:2.5, nextReview:0, correct:0, incorrect:0 };
+}
+
+function startSession() {
+  scores = { correct: 0, incorrect: 0 };
+  // 要復習 → 新規 の順で並べる
+  const now = Date.now();
+  const dueCards = cards.filter(c => {
+    const sm = getSM2(getCardKey(c));
+    return sm.nextReview <= now;
+  });
+  sessionOrder = dueCards.length > 0 ? shuffleArray(dueCards) : shuffleArray(cards);
+  sessionIdx = 0;
+  isFlipped = false;
+  updateStats();
+  document.getElementById('complete-panel').style.display = 'none';
+  document.getElementById('card-area').style.display = '';
+  document.getElementById('rating-panel').style.display = 'none';
+  showCard();
+}
+
+function showCard() {
+  if(sessionIdx >= sessionOrder.length) {
+    document.getElementById('card-area').style.display = 'none';
+    document.getElementById('rating-panel').style.display = 'none';
+    document.getElementById('complete-panel').style.display = '';
+    const total = scores.correct + scores.incorrect;
+    const pct = total > 0 ? Math.round(scores.correct/total*100) : 0;
+    document.getElementById('final-score-msg').textContent = `正解率: ${pct}%（${scores.correct}/${total}）`;
+    return;
+  }
+  const card = sessionOrder[sessionIdx];
+  document.getElementById('card-num').textContent = `${sessionIdx+1} / ${sessionOrder.length}`;
+  document.getElementById('card-difficulty').textContent = card.difficulty;
+  document.getElementById('kanbun-display').textContent = card.kanbun;
+  document.getElementById('kundoku-display').textContent = card.kundoku;
+  document.getElementById('meaning-display').textContent = '意味: ' + card.meaning;
+  document.getElementById('note-display').textContent = '解説: ' + card.note;
+  document.getElementById('card-front').style.display = '';
+  document.getElementById('card-back').style.display = 'none';
+  document.getElementById('rating-panel').style.display = 'none';
+  isFlipped = false;
+
+  // 難易度バッジの色
+  const diffEl = document.getElementById('card-difficulty');
+  if(card.difficulty==='基礎') diffEl.className='text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-medium';
+  else if(card.difficulty==='中級') diffEl.className='text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full font-medium';
+  else diffEl.className='text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full font-medium';
+}
+
+function flipCard() {
+  const fc = document.getElementById('flashcard');
+  fc.classList.remove('card-flip');
+  void fc.offsetWidth;
+  fc.classList.add('card-flip');
+  isFlipped = !isFlipped;
+  if(isFlipped) {
+    document.getElementById('card-front').style.display = 'none';
+    document.getElementById('card-back').style.display = '';
+    document.getElementById('rating-panel').style.display = '';
+  } else {
+    document.getElementById('card-front').style.display = '';
+    document.getElementById('card-back').style.display = 'none';
+    document.getElementById('rating-panel').style.display = 'none';
+  }
+}
+
+function rate(score) {
+  const card = sessionOrder[sessionIdx];
+  const key = getCardKey(card);
+  const sm = getSM2(key);
+  let { interval, repetition, ef } = sm;
+  const q = score === 3 ? 5 : score === 2 ? 3 : 1;
+  if(q >= 3) {
+    if(repetition===0) interval=1;
+    else if(repetition===1) interval=6;
+    else interval=Math.round(interval*ef);
+    repetition++;
+    scores.correct++;
+  } else {
+    interval=1; repetition=0;
+    scores.incorrect++;
+  }
+  ef = Math.max(1.3, ef + 0.1-(5-q)*(0.08+(5-q)*0.02));
+  progress[key] = { interval, repetition, ef, nextReview: Date.now()+interval*86400000 };
+  localStorage.setItem('kanbun-sm2', JSON.stringify(progress));
+  sessionIdx++;
+  isFlipped = false;
+  updateStats();
+  showCard();
+}
+
+function updateStats() {
+  const total = scores.correct + scores.incorrect;
+  const pct = total > 0 ? Math.round(scores.correct/total*100)+'%' : '-';
+  document.getElementById('stat-correct').textContent = scores.correct;
+  document.getElementById('stat-incorrect').textContent = scores.incorrect;
+  document.getElementById('stat-pct').textContent = pct;
+  const done = sessionIdx;
+  const all = sessionOrder.length || cards.length;
+  document.getElementById('progress-label').textContent = `${done} / ${all}`;
+  document.getElementById('progress-bar').style.width = all>0 ? (done/all*100)+'%' : '0%';
+}
+
+function restartSession() { startSession(); }
+
+startSession();
+</script>
+</body>
+</html>
